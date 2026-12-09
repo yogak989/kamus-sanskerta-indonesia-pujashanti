@@ -36,18 +36,18 @@ export const FilterToolbar: React.FC<FilterToolbarProps> = ({
   partCounts,
 }) => {
   return (
-    <div className="bg-white/80 dark:bg-[#0c241b]/80 backdrop-blur-xs rounded-xl border border-emerald-100 dark:border-emerald-900/60 p-3 sm:p-4 shadow-xs space-y-3">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+    <div className="w-full max-w-full min-w-0 box-border bg-white/80 dark:bg-[#0c241b]/80 backdrop-blur-xs rounded-xl border border-emerald-100 dark:border-emerald-900/60 p-3 sm:p-4 shadow-xs space-y-3">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 w-full min-w-0">
         {/* Left: Bagian Filter (Segmented control) */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-stone-500 dark:text-stone-400 mr-1 hidden sm:inline">
+        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto min-w-0">
+          <span className="text-xs font-semibold text-stone-500 dark:text-stone-400 mr-1 hidden sm:inline shrink-0">
             Bagian Arsip:
           </span>
 
-          <div className="inline-flex p-1 bg-stone-100 dark:bg-[#071913] rounded-lg border border-stone-200 dark:border-emerald-950">
+          <div className="flex flex-wrap justify-center sm:inline-flex gap-1 p-1 bg-stone-100 dark:bg-[#071913] rounded-lg border border-stone-200 dark:border-emerald-950 w-full sm:w-auto max-w-full min-w-0">
             <button
               onClick={() => onPartFilterChange('all')}
-              className={`px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+              className={`px-2.5 sm:px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer whitespace-nowrap ${
                 partFilter === 'all'
                   ? 'bg-white dark:bg-emerald-800 text-emerald-900 dark:text-emerald-100 shadow-xs'
                   : 'text-stone-600 dark:text-stone-300 hover:text-emerald-700'
@@ -57,7 +57,7 @@ export const FilterToolbar: React.FC<FilterToolbarProps> = ({
             </button>
             <button
               onClick={() => onPartFilterChange(1)}
-              className={`px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+              className={`px-2.5 sm:px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer whitespace-nowrap ${
                 partFilter === 1
                   ? 'bg-white dark:bg-emerald-800 text-emerald-900 dark:text-emerald-100 shadow-xs'
                   : 'text-stone-600 dark:text-stone-300 hover:text-emerald-700'
@@ -70,7 +70,7 @@ export const FilterToolbar: React.FC<FilterToolbarProps> = ({
             </button>
             <button
               onClick={() => onPartFilterChange(2)}
-              className={`px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+              className={`px-2.5 sm:px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer whitespace-nowrap ${
                 partFilter === 2
                   ? 'bg-white dark:bg-emerald-800 text-emerald-900 dark:text-emerald-100 shadow-xs'
                   : 'text-stone-600 dark:text-stone-300 hover:text-emerald-700'
@@ -84,12 +84,12 @@ export const FilterToolbar: React.FC<FilterToolbarProps> = ({
           </div>
 
           {/* Root Group Filter Dropdown */}
-          <div className="relative inline-flex items-center">
+          <div className="relative inline-flex items-center w-full sm:w-auto min-w-0">
             <Layers className="w-3.5 h-3.5 text-stone-400 dark:text-stone-500 absolute left-2.5 pointer-events-none" />
             <select
               value={selectedRootGroup}
               onChange={(e) => onRootGroupChange(e.target.value)}
-              className="pl-8 pr-7 py-1.5 text-xs font-medium bg-stone-50 dark:bg-[#071913] text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-emerald-950 rounded-lg focus:outline-hidden focus:ring-1 focus:ring-emerald-500 cursor-pointer max-w-[210px] truncate"
+              className="w-full sm:w-auto sm:max-w-[210px] pl-8 pr-7 py-1.5 text-xs font-medium bg-stone-50 dark:bg-[#071913] text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-emerald-950 rounded-lg focus:outline-hidden focus:ring-1 focus:ring-emerald-500 cursor-pointer truncate"
               title="Filter menurut Rumpun Akar Kata (Dhātu)"
             >
               <option value="">Semua Rumpun Akar Kata ({rootGroupList.length})</option>
@@ -103,7 +103,7 @@ export const FilterToolbar: React.FC<FilterToolbarProps> = ({
         </div>
 
         {/* Right: Saved toggle, view mode, reset */}
-        <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2.5">
+        <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2.5 w-full lg:w-auto min-w-0">
           {/* Saved words filter tab */}
           <button
             onClick={onToggleSavedOnly}

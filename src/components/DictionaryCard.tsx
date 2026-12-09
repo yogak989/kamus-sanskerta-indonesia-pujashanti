@@ -47,13 +47,13 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
   };
 
   return (
-    <article className="group relative bg-white dark:bg-[#0c241b] rounded-xl border border-emerald-100 dark:border-emerald-900/60 border-l-4 border-l-emerald-600 dark:border-l-emerald-500 shadow-xs hover:shadow-md hover:border-emerald-200 dark:hover:border-emerald-700/80 transition-all duration-200 p-5 flex flex-col justify-between">
+    <article className="group relative w-full max-w-full min-w-0 box-border bg-white dark:bg-[#0c241b] rounded-xl border border-emerald-100 dark:border-emerald-900/60 border-l-4 border-l-emerald-600 dark:border-l-emerald-500 shadow-xs hover:shadow-md hover:border-emerald-200 dark:hover:border-emerald-700/80 transition-all duration-200 p-4 sm:p-5 flex flex-col justify-between">
       {/* Top Row: Terms & Action Buttons */}
-      <div>
-        <div className="flex items-start justify-between gap-3 mb-2">
+      <div className="min-w-0">
+        <div className="flex items-start justify-between gap-2 sm:gap-3 mb-2 min-w-0">
           {/* Sanskrit IAST Term Heading */}
           <div className="flex-1 min-w-0">
-            <h2 className="font-sanskrit text-xl sm:text-2xl font-bold tracking-wide text-emerald-950 dark:text-emerald-100 leading-tight">
+            <h2 className="font-sanskrit text-xl sm:text-2xl font-bold tracking-wide text-emerald-950 dark:text-emerald-100 leading-tight break-words">
               <HighlightedText text={entry.termsRaw || entry.terms.join(' / ')} query={searchQuery} />
             </h2>
           </div>
@@ -137,7 +137,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
         </div>
 
         {/* Definition Text */}
-        <div className="text-stone-700 dark:text-stone-200 text-sm sm:text-base leading-relaxed">
+        <div className="text-stone-700 dark:text-stone-200 text-sm sm:text-base leading-relaxed break-words">
           <HighlightedText text={entry.definition} query={searchQuery} />
         </div>
       </div>

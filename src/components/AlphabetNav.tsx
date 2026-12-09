@@ -28,12 +28,12 @@ export const AlphabetNav: React.FC<AlphabetNavProps> = ({
   };
 
   return (
-    <div className="sticky top-16 z-30 bg-white/95 dark:bg-[#081e17]/95 backdrop-blur-md border-b border-emerald-100 dark:border-emerald-900/60 shadow-xs">
-      <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 flex items-center justify-between">
+    <div className="sticky top-16 z-30 w-full max-w-full overflow-x-hidden bg-white/95 dark:bg-[#081e17]/95 backdrop-blur-md border-b border-emerald-100 dark:border-emerald-900/60 shadow-xs">
+      <div className="w-full max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 flex items-center justify-between min-w-0">
         {/* Scroll Left Button */}
         <button
           onClick={() => scroll('left')}
-          className="hidden sm:flex p-1.5 text-stone-400 hover:text-emerald-700 dark:hover:text-emerald-300 rounded-lg transition-colors cursor-pointer"
+          className="hidden sm:flex p-1.5 text-stone-400 hover:text-emerald-700 dark:hover:text-emerald-300 rounded-lg transition-colors cursor-pointer shrink-0"
           aria-label="Gulir abjad ke kiri"
         >
           <ChevronLeft className="w-4 h-4" />
@@ -42,7 +42,7 @@ export const AlphabetNav: React.FC<AlphabetNavProps> = ({
         {/* Scrollable Letter Track */}
         <div
           ref={scrollContainerRef}
-          className="flex-1 flex items-center gap-1 overflow-x-auto py-2.5 px-2 no-scrollbar scroll-smooth"
+          className="flex-1 min-w-0 w-full max-w-full flex items-center gap-1 overflow-x-auto py-2.5 px-1 sm:px-2 no-scrollbar scroll-smooth"
         >
           {/* 'Semua' button */}
           <button

@@ -34,11 +34,11 @@ export const DictionaryRow: React.FC<DictionaryRowProps> = ({
   };
 
   return (
-    <div className="group bg-white dark:bg-[#0c241b] rounded-lg border border-emerald-100 dark:border-emerald-900/60 p-3.5 hover:border-emerald-300 dark:hover:border-emerald-700 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="group w-full max-w-full min-w-0 box-border bg-white dark:bg-[#0c241b] rounded-lg border border-emerald-100 dark:border-emerald-900/60 p-3.5 hover:border-emerald-300 dark:hover:border-emerald-700 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       {/* Term + Def */}
       <div className="flex-1 min-w-0">
-        <div className="flex flex-wrap items-baseline gap-2 mb-1">
-          <span className="font-sanskrit text-base sm:text-lg font-bold text-emerald-950 dark:text-emerald-100">
+        <div className="flex flex-wrap items-baseline gap-2 mb-1 min-w-0">
+          <span className="font-sanskrit text-base sm:text-lg font-bold text-emerald-950 dark:text-emerald-100 break-words">
             <HighlightedText text={entry.termsRaw || entry.terms.join(' / ')} query={searchQuery} />
           </span>
 

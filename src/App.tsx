@@ -83,6 +83,39 @@ export default function App() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  // Dynamic SEO Title & Meta Description updates
+  useEffect(() => {
+    const DEFAULT_TITLE = 'Kamus Sanskerta–Indonesia (IAST) — PujaShanti Semara Media';
+    const DEFAULT_DESC =
+      'Kamus Sanskerta–Indonesia digital oleh PujaShanti Semara Media. Jelajahi ribuan kosakata Sanskerta kuno dengan transliterasi IAST, keyboard diakritik, dan pencarian cerdas toleran fonetik.';
+
+    let nextTitle = DEFAULT_TITLE;
+    let nextDesc = DEFAULT_DESC;
+
+    if (isRandomWordOpen && randomEntry) {
+      const wordLabel = randomEntry.termsRaw || randomEntry.terms.join(' / ');
+      nextTitle = `${wordLabel} — Kamus Sanskerta–Indonesia | PujaShanti`;
+      const cleanDef = randomEntry.definition.replace(/\s+/g, ' ').trim();
+      nextDesc = `Arti kata Sanskerta ${wordLabel}: ${cleanDef.length > 130 ? `${cleanDef.slice(0, 127)}...` : cleanDef}`;
+    } else if (selectedLetter !== 'ALL') {
+      nextTitle = `Kosakata Sanskerta Huruf ${selectedLetter} — Kamus Sanskerta–Indonesia | PujaShanti`;
+      nextDesc = `Jelajahi daftar kosakata Sanskerta–Indonesia berawalan huruf ${selectedLetter} dengan transliterasi IAST universal dan pencarian toleran fonetik di Kamus PujaShanti Semara Media.`;
+    }
+
+    document.title = nextTitle;
+
+    const updateMeta = (selector: string, content: string) => {
+      const el = document.querySelector(selector);
+      if (el) {
+        el.setAttribute('content', content);
+      }
+    };
+
+    updateMeta('meta[name="description"]', nextDesc);
+    updateMeta('meta[property="og:title"]', nextTitle);
+    updateMeta('meta[property="og:description"]', nextDesc);
+  }, [selectedLetter, isRandomWordOpen, randomEntry]);
+
   // Toast Dispatcher
   const showToast = useCallback((text: string, type: ToastMessage['type'] = 'success') => {
     const id = Date.now().toString() + Math.random().toString(36).substring(2, 5);
@@ -317,7 +350,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F9F6] dark:bg-[#051812] text-stone-900 dark:text-stone-100 flex flex-col font-sans transition-colors duration-200">
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden flex flex-col items-center bg-[#F4F9F6] dark:bg-[#051812] text-stone-900 dark:text-stone-100 font-sans transition-colors duration-200">
       {/* Toast Notification Container */}
       <Toast toasts={toasts} onDismiss={dismissToast} />
 
@@ -354,7 +387,7 @@ export default function App() {
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 min-w-0 box-border">
         {/* Filter & View Mode Toolbar */}
         <FilterToolbar
           partFilter={partFilter}
@@ -416,10 +449,10 @@ export default function App() {
           </div>
         ) : (
           /* Results Container */
-          <div className="space-y-6">
+          <div className="space-y-6 w-full min-w-0">
             {/* View Grid vs List */}
             {viewMode === 'cards' ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4 w-full min-w-0">
                 {paginatedEntries.map((entry) => (
                   <DictionaryCard
                     key={entry.id}
@@ -434,7 +467,7 @@ export default function App() {
                 ))}
               </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="space-y-2.5 w-full min-w-0">
                 {paginatedEntries.map((entry) => (
                   <DictionaryRow
                     key={entry.id}
@@ -452,7 +485,7 @@ export default function App() {
 
             {/* Pagination Controls */}
             {totalPages > 1 && (
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-emerald-100 dark:border-emerald-900/60">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-emerald-100 dark:border-emerald-900/60 w-full min-w-0">
                 <span className="text-xs text-stone-500 dark:text-stone-400">
                   Menampilkan entri <strong>{((currentPage - 1) * PAGE_SIZE) + 1}</strong> hingga{' '}
                   <strong>{Math.min(currentPage * PAGE_SIZE, totalFilteredCount)}</strong> dari{' '}

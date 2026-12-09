@@ -27,20 +27,25 @@ export const Header: React.FC<HeaderProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#071913]/95 backdrop-blur-md border-b border-emerald-100 dark:border-emerald-900/60 transition-colors">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 md:gap-8">
+    <header className="sticky top-0 z-40 w-full max-w-full bg-white/95 dark:bg-[#071913]/95 backdrop-blur-md border-b border-emerald-100 dark:border-emerald-900/60 transition-colors">
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4 md:gap-8 min-w-0">
         {/* Zone 1: Brand Wordmark */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 md:flex-initial">
           <a
             href="/"
-            className="flex items-center gap-2.5 group focus:outline-hidden"
+            className="flex items-center gap-2 sm:gap-2.5 group focus:outline-hidden min-w-0 max-w-full"
           >
-            {/* Spiritual Lotus / Om Logo Glyphs */}
-            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-800 to-emerald-950 dark:from-emerald-700 dark:to-emerald-900 flex items-center justify-center text-amber-300 shadow-xs border border-emerald-700/50 group-hover:scale-105 transition-transform">
-              <span className="font-sanskrit text-lg font-bold select-none">ॐ</span>
-            </div>
-            <div className="flex flex-col">
-              <span className="font-sanskrit font-bold text-base sm:text-lg text-emerald-950 dark:text-emerald-100 tracking-tight leading-none whitespace-nowrap">
+            {/* Official PujaShanti Brand Logo */}
+            <img
+              src="https://pujashanti.semaramedia.web.id/wp-content/uploads/2026/11/svg-logo-pujashanti-500x500-1.svg"
+              alt="Logo PujaShanti Semara Media"
+              width="36"
+              height="36"
+              referrerPolicy="no-referrer"
+              className="w-9 h-9 shrink-0 rounded-full object-contain bg-emerald-950/5 dark:bg-white/95 shadow-xs border border-emerald-700/20 dark:border-emerald-700/40 group-hover:scale-105 transition-transform"
+            />
+            <div className="flex flex-col min-w-0">
+              <span className="font-sanskrit font-bold text-sm sm:text-lg text-emerald-950 dark:text-emerald-100 tracking-tight leading-none truncate">
                 Kamus Sanskerta PujaShanti
               </span>
               <span className="text-[11px] text-stone-500 dark:text-emerald-400/80 font-medium tracking-normal mt-0.5 whitespace-nowrap hidden sm:inline">
