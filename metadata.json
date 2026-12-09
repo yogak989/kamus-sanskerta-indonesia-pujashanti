@@ -1,0 +1,6 @@
+{
+  "name": "Kamus Sanskerta–Indonesia Digital — PujaShanti",
+  "description": "Kamus Sanskerta–Indonesia digital modern, super cepat, dan toleran diakritik IAST dengan 4.237 entri kosakata oleh PujaShanti Semara Media.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
