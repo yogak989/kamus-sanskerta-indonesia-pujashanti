@@ -1,4 +1,5 @@
 import { DictionaryApiResponse, DictionaryEntry } from '../types/dictionary';
+import { preindexEntries } from '../utils/sanskritNormalizer';
 
 const API_ENDPOINT = 'https://kamus-semara-worker.mediasemara.workers.dev/api/kamus';
 const CACHE_KEY = 'pujashanti_kamus_cache_v1';
@@ -113,8 +114,12 @@ export async function loadDictionary(forceRefresh = false): Promise<FetchResult>
             // Background refresh without blocking
             fetchAndCacheDictionary().catch(err => console.warn('Background sync failed:', err));
           }
+          // Pra-indeksasi sekali saja di memori browser setelah dibaca dari cache
           return {
-            data: parsed,
+            data: {
+              ...parsed,
+              entries: preindexEntries(parsed.entries),
+            },
             source: 'cache',
             cachedAt: cachedTime || undefined
           };
@@ -140,7 +145,10 @@ export async function loadDictionary(forceRefresh = false): Promise<FetchResult>
           const parsed = JSON.parse(cachedRaw) as DictionaryApiResponse;
           if (parsed && parsed.entries && parsed.entries.length > 0) {
             return {
-              data: parsed,
+              data: {
+                ...parsed,
+                entries: preindexEntries(parsed.entries),
+              },
               source: 'cache',
               cachedAt: cachedTime || undefined
             };
@@ -160,7 +168,7 @@ export async function loadDictionary(forceRefresh = false): Promise<FetchResult>
           part1: EMERGENCY_SEED_ENTRIES.filter(e => e.part === 1).length,
           part2: EMERGENCY_SEED_ENTRIES.filter(e => e.part === 2).length,
         },
-        entries: EMERGENCY_SEED_ENTRIES
+        entries: preindexEntries(EMERGENCY_SEED_ENTRIES)
       },
       source: 'emergency_seed'
     };
@@ -205,8 +213,12 @@ export async function fetchAndCacheDictionary(): Promise<FetchResult> {
       }
     }
 
+    // Pra-indeksasi sekali saja di memori browser sebelum dikembalikan ke UI
     return {
-      data,
+      data: {
+        ...data,
+        entries: preindexEntries(data.entries),
+      },
       source: 'network',
       cachedAt: new Date().toISOString()
     };

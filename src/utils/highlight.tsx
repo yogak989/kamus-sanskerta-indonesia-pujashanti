@@ -1,9 +1,32 @@
 import React from 'react';
-import { normalizeIAST } from './sanskritNormalizer';
+import { stripDiacriticsPreserveLayout } from './sanskritNormalizer';
 
 /**
- * Renders text with matched query characters highlighted in warm gold.
- * Supports diacritic-insensitive matching.
+ * Membangun teks tanpa diakritik beserta peta indeks ke string asli `text`
+ * sehingga sorotan (<mark>) selalu tepat sasaran meski teks asli memakai NFC/NFD.
+ */
+function buildHighlightMap(text: string): { clean: string; indexMap: number[] } {
+  let clean = '';
+  const indexMap: number[] = [];
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    // Lewati combining diacritical marks jika input sudah NFD
+    if (/[\u0300-\u036f]/.test(ch)) {
+      continue;
+    }
+    const stripped = stripDiacriticsPreserveLayout(ch);
+    for (let j = 0; j < stripped.length; j++) {
+      clean += stripped[j];
+      indexMap.push(i);
+    }
+  }
+
+  return { clean, indexMap };
+}
+
+/**
+ * Merender teks dengan sorotan warna emas pada kata kunci yang cocok (toleran diakritik IAST).
  */
 export function HighlightedText({
   text,
@@ -18,27 +41,29 @@ export function HighlightedText({
     return <span className={className}>{text}</span>;
   }
 
-  const cleanQuery = query.trim();
-  const normalizedQuery = normalizeIAST(cleanQuery);
-  const normalizedText = normalizeIAST(text);
-
-  if (!normalizedQuery || !normalizedText.includes(normalizedQuery)) {
+  const normalizedQuery = stripDiacriticsPreserveLayout(query.trim());
+  if (!normalizedQuery) {
     return <span className={className}>{text}</span>;
   }
 
-  // Find occurrences of normalizedQuery in normalizedText
-  const matchIndex = normalizedText.indexOf(normalizedQuery);
+  const { clean, indexMap } = buildHighlightMap(text);
+  const matchIndex = clean.indexOf(normalizedQuery);
   if (matchIndex === -1) {
     return <span className={className}>{text}</span>;
   }
 
-  // Since normalized text might have 1:1 char length mapping with the original text
-  // (ā -> a, ī -> i are 1-to-1 character lengths in Unicode!),
-  // text[matchIndex ... matchIndex + normalizedQuery.length] corresponds to the exact slice!
-  const queryLen = normalizedQuery.length;
-  const before = text.slice(0, matchIndex);
-  const match = text.slice(matchIndex, matchIndex + queryLen);
-  const after = text.slice(matchIndex + queryLen);
+  const origStart = indexMap[matchIndex];
+  const lastCleanIdx = matchIndex + normalizedQuery.length - 1;
+  let origEnd = (indexMap[lastCleanIdx] ?? origStart) + 1;
+
+  // Sertakan combining marks yang mungkin menempel pada karakter terakhir
+  while (origEnd < text.length && /[\u0300-\u036f]/.test(text[origEnd])) {
+    origEnd++;
+  }
+
+  const before = text.slice(0, origStart);
+  const match = text.slice(origStart, origEnd);
+  const after = text.slice(origEnd);
 
   return (
     <span className={className}>

@@ -1,43 +1,56 @@
 import { DictionaryEntry } from '../types/dictionary';
 
-// Mapping for IAST diacritics to standard Latin letters
-const DIACTRIC_MAP: Record<string, string> = {
-  'ā': 'a', 'Ā': 'A',
-  'ī': 'i', 'Ī': 'I',
-  'ū': 'u', 'Ū': 'U',
-  'ṛ': 'r', 'Ṛ': 'R',
-  'ṝ': 'r', 'Ṝ': 'R',
-  'ḷ': 'l', 'Ḷ': 'L',
-  'ḹ': 'l', 'Ḹ': 'L',
-  'ṃ': 'm', 'Ṃ': 'M',
-  'ṁ': 'm', 'Ṁ': 'M',
-  'ḥ': 'h', 'Ḥ': 'H',
-  'ś': 's', 'Ś': 'S',
-  'ṣ': 's', 'Ṣ': 'S',
-  'ṇ': 'n', 'Ṇ': 'N',
-  'ñ': 'n', 'Ñ': 'N',
-  'ṅ': 'n', 'Ṅ': 'N',
-  'ṭ': 't', 'Ṭ': 'T',
-  'ḍ': 'd', 'Ḍ': 'D',
-};
-
 /**
- * Normalizes text by removing IAST diacritics and converting to lowercase.
+ * Normalisasi teks menggunakan Unicode NFD untuk menghapus diakritik IAST
+ * (ā->a, ī->i, ū->u, ṛ->r, ś/ṣ->s, ṇ/ñ->n, ṭ->t, ḍ->d, ṃ->m, ḥ->h),
+ * menghapus tanda baca, merapikan spasi, dan mengubah ke huruf kecil.
  */
 export function normalizeIAST(text: string): string {
   if (!text) return '';
-  let normalized = text;
-  for (const [diacritic, plain] of Object.entries(DIACTRIC_MAP)) {
-    normalized = normalized.split(diacritic).join(plain);
-  }
-  return normalized.toLowerCase().trim();
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**
- * Creates search variations to tolerate common Indonesian and phonetic spellings:
+ * Menghapus diakritik secara 1-per-1 karakter tanpa mengubah spasi/tanda baca,
+ * khusus digunakan oleh HighlightedText agar posisi indeks sorotan tetap akurat.
+ */
+export function stripDiacriticsPreserveLayout(text: string): string {
+  if (!text) return '';
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+/**
+ * Pra-indeksasi SEKALI SAJA saat data kamus pertama kali dimuat ke memori browser.
+ * Mencegah proses normalisasi string berulang pada ribuan entri saat pengguna mengetik.
+ */
+export function preindexEntries(entries: DictionaryEntry[]): DictionaryEntry[] {
+  return entries.map((entry) => {
+    const termsRaw = entry.termsRaw || entry.terms.join(' / ');
+    return {
+      ...entry,
+      _normTerms: (entry.terms || []).map((t) => normalizeIAST(t)),
+      _normTermsRaw: normalizeIAST(termsRaw),
+      _normDefinition: normalizeIAST(entry.definition || ''),
+      _normSearchKey: entry.searchKey ? normalizeIAST(entry.searchKey) : '',
+      _letterUpper: (entry.letter || '').toUpperCase(),
+    };
+  });
+}
+
+/**
+ * Membuat variasi token fonetik agar ejaan umum Nusantara/Inggris tetap cocok:
  * - "sh" -> "s" (shanti -> santi, krishna -> krsna, moksha -> moksa)
  * - "ch" -> "c" (chakra -> cakra)
- * - "w" -> "v" (dewa -> deva, swami -> svami)
+ * - "w" <-> "v" (dewa <-> deva, swami <-> svami)
  */
 export function getSearchTokens(input: string): string[] {
   const norm = normalizeIAST(input);
@@ -46,24 +59,40 @@ export function getSearchTokens(input: string): string[] {
   const tokens = new Set<string>();
   tokens.add(norm);
 
-  // Variant replacing 'sh' with 's'
   if (norm.includes('sh')) {
     tokens.add(norm.replace(/sh/g, 's'));
   }
-  // Variant replacing 'ch' with 'c'
   if (norm.includes('ch')) {
     tokens.add(norm.replace(/ch/g, 'c'));
   }
-  // Variant replacing 'w' with 'v'
   if (norm.includes('w')) {
     tokens.add(norm.replace(/w/g, 'v'));
   }
-  // Variant replacing 'v' with 'w'
   if (norm.includes('v')) {
     tokens.add(norm.replace(/v/g, 'w'));
   }
 
   return Array.from(tokens);
+}
+
+export interface PreparedQuery {
+  tokens: string[];
+  wordBoundaryRegexes: RegExp[];
+}
+
+/**
+ * Menyiapkan token dan RegExp kata utuh SEKALI saja sebelum iterasi array entri.
+ */
+export function prepareQuery(query: string): PreparedQuery | null {
+  const clean = query.trim();
+  if (!clean) return null;
+  const tokens = getSearchTokens(clean);
+  if (tokens.length === 0) return null;
+
+  const wordBoundaryRegexes = tokens.map(
+    (q) => new RegExp(`\\b${escapeRegExp(q)}\\b`, 'i')
+  );
+  return { tokens, wordBoundaryRegexes };
 }
 
 export interface MatchScore {
@@ -72,30 +101,36 @@ export interface MatchScore {
 }
 
 /**
- * Computes a relevance score based on:
- * 1) Exact match on Sanskrit terms (Score: 1000)
- * 2) Starts with query on Sanskrit terms (Score: 500)
- * 3) Includes query in Sanskrit terms (Score: 250)
- * 4) Includes query in Indonesian definition (Score: 100)
- * 5) Matches searchKey (Score: 50)
+ * Menghitung skor relevansi menggunakan properti pra-indeksasi (tanpa normalisasi ulang):
+ * 1) Kecocokan persis istilah Sanskerta (Skor: 1000)
+ * 2) Istilah Sanskerta diawali kata kunci (Skor: 500+)
+ * 3) Istilah Sanskerta mengandung kata kunci (Skor: 250+)
+ * 4) Kecocokan di dalam arti/definisi Bahasa Indonesia (Skor: 100+)
+ * 5) Kecocokan di searchKey (Skor: 50)
  */
-export function calculateRelevance(entry: DictionaryEntry, query: string): MatchScore {
-  const cleanQuery = query.trim();
-  if (!cleanQuery) return { score: 0, matchedField: 'none' };
+export function calculateRelevance(
+  entry: DictionaryEntry,
+  prepared: PreparedQuery | string
+): MatchScore {
+  const queryObj = typeof prepared === 'string' ? prepareQuery(prepared) : prepared;
+  if (!queryObj) return { score: 0, matchedField: 'none' };
 
-  const queryVariants = getSearchTokens(cleanQuery);
+  const { tokens, wordBoundaryRegexes } = queryObj;
   let bestScore = 0;
   let bestField: MatchScore['matchedField'] = 'none';
 
-  const termNorms = entry.terms.map(t => normalizeIAST(t));
-  const rawTermNorm = normalizeIAST(entry.termsRaw);
-  const defNorm = normalizeIAST(entry.definition);
-  const searchKeyNorm = entry.searchKey ? normalizeIAST(entry.searchKey) : '';
+  // Gunakan properti pra-indeksasi jika tersedia (fallback aman jika belum diindeks)
+  const termNorms = entry._normTerms ?? entry.terms.map((t) => normalizeIAST(t));
+  const rawTermNorm = entry._normTermsRaw ?? normalizeIAST(entry.termsRaw);
+  const defNorm = entry._normDefinition ?? normalizeIAST(entry.definition);
+  const searchKeyNorm = entry._normSearchKey ?? (entry.searchKey ? normalizeIAST(entry.searchKey) : '');
 
-  for (const q of queryVariants) {
-    // 1. Exact match
-    for (const term of termNorms) {
-      if (term === q) {
+  for (let i = 0; i < tokens.length; i++) {
+    const q = tokens[i];
+
+    // 1. Kecocokan persis pada istilah Sanskerta
+    for (let j = 0; j < termNorms.length; j++) {
+      if (termNorms[j] === q) {
         return { score: 1000, matchedField: 'exact_term' };
       }
     }
@@ -103,8 +138,9 @@ export function calculateRelevance(entry: DictionaryEntry, query: string): Match
       return { score: 1000, matchedField: 'exact_term' };
     }
 
-    // 2. Starts with query in term
-    for (const term of termNorms) {
+    // 2. Istilah Sanskerta diawali kata kunci
+    for (let j = 0; j < termNorms.length; j++) {
+      const term = termNorms[j];
       if (term.startsWith(q)) {
         const score = 500 + Math.max(0, 50 - (term.length - q.length));
         if (score > bestScore) {
@@ -114,8 +150,9 @@ export function calculateRelevance(entry: DictionaryEntry, query: string): Match
       }
     }
 
-    // 3. Includes query in term
-    for (const term of termNorms) {
+    // 3. Istilah Sanskerta mengandung kata kunci
+    for (let j = 0; j < termNorms.length; j++) {
+      const term = termNorms[j];
       if (term.includes(q)) {
         const score = 250 + Math.max(0, 30 - (term.length - q.length));
         if (score > bestScore) {
@@ -125,11 +162,9 @@ export function calculateRelevance(entry: DictionaryEntry, query: string): Match
       }
     }
 
-    // 4. Includes in definition
+    // 4. Kecocokan di dalam arti/definisi Bahasa Indonesia (prioritas di bawah istilah)
     if (defNorm.includes(q)) {
-      // Bonus if definition starts with the word or word boundary match
-      const boundaryRegex = new RegExp(`\\b${escapeRegExp(q)}\\b`, 'i');
-      const hasExactWord = boundaryRegex.test(defNorm);
+      const hasExactWord = wordBoundaryRegexes[i].test(defNorm);
       const score = 100 + (hasExactWord ? 40 : 0);
       if (score > bestScore) {
         bestScore = score;
@@ -137,7 +172,7 @@ export function calculateRelevance(entry: DictionaryEntry, query: string): Match
       }
     }
 
-    // 5. In searchKey
+    // 5. Kecocokan di searchKey
     if (searchKeyNorm && searchKeyNorm.includes(q)) {
       if (50 > bestScore) {
         bestScore = 50;
@@ -149,8 +184,8 @@ export function calculateRelevance(entry: DictionaryEntry, query: string): Match
   return { score: bestScore, matchedField: bestField };
 }
 
-function escapeRegExp(string: string): string {
-  return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /**

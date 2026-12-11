@@ -7,6 +7,12 @@ export interface DictionaryEntry {
   searchKey: string;
   definition: string;
   part: number; // 1 (A-M) or 2 (N-Y)
+  /** Properti turunan hasil pra-indeksasi sekali saja saat data dimuat di memori browser */
+  _normTerms?: string[];
+  _normTermsRaw?: string;
+  _normDefinition?: string;
+  _normSearchKey?: string;
+  _letterUpper?: string;
 }
 
 export interface DictionaryApiResponse {

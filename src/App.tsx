@@ -1,19 +1,14 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
-  Search,
   BookOpen,
-  Sparkles,
   RotateCcw,
-  ChevronLeft,
-  ChevronRight,
-  Bookmark,
-  Layers,
+  ChevronDown,
   ArrowUp,
   Inbox
 } from 'lucide-react';
 import { DictionaryEntry, PartFilter, ViewMode } from './types/dictionary';
 import { loadDictionary, fetchAndCacheDictionary, getSavedBookmarkIds, saveBookmarkIds } from './services/dictionaryService';
-import { calculateRelevance } from './utils/sanskritNormalizer';
+import { calculateRelevance, prepareQuery } from './utils/sanskritNormalizer';
 import { Header } from './components/Header';
 import { HeroSearch } from './components/HeroSearch';
 import { AlphabetNav } from './components/AlphabetNav';
@@ -25,7 +20,11 @@ import { IastGuideModal } from './components/IastGuideModal';
 import { Footer } from './components/Footer';
 import { Toast, ToastMessage } from './components/Toast';
 
-const PAGE_SIZE = 40;
+// Batas awal render DOM agar scroll dan performa di ponsel tetap ringan (maksimal 30 entri)
+const INITIAL_VISIBLE_COUNT = 30;
+const LOAD_MORE_STEP = 30;
+// Jeda debounce (ms) sebelum menjalankan filter saat mengetik cepat
+const SEARCH_DEBOUNCE_MS = 180;
 
 export default function App() {
   // Theme State (Default Emerald Light Mode)
@@ -45,15 +44,19 @@ export default function App() {
   const [dataSource, setDataSource] = useState<'network' | 'cache' | 'emergency_seed'>('network');
   const [lastUpdated, setLastUpdated] = useState<string | undefined>(undefined);
 
-  // Filter & Search States
+  // Ref input pencarian untuk menutup keyboard virtual ponsel (blur) saat submit / ketuk hasil
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Filter & Search States (searchQuery untuk input instan, debouncedQuery untuk penyaringan)
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [debouncedQuery, setDebouncedQuery] = useState<string>('');
   const [selectedLetter, setSelectedLetter] = useState<string>('ALL');
   const [partFilter, setPartFilter] = useState<PartFilter>('all');
   const [selectedRootGroup, setSelectedRootGroup] = useState<string>('');
   const [savedOnly, setSavedOnly] = useState<boolean>(false);
   const [savedIds, setSavedIds] = useState<Set<string>>(() => getSavedBookmarkIds());
   const [viewMode, setViewMode] = useState<ViewMode>('cards');
-  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [visibleCount, setVisibleCount] = useState<number>(INITIAL_VISIBLE_COUNT);
 
   // Modals & Notifications
   const [isIastGuideOpen, setIsIastGuideOpen] = useState<boolean>(false);
@@ -242,11 +245,33 @@ export default function App() {
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'id'));
   }, [entries]);
 
-  // Compute letter counts for alphabet bar
+  // Debounce input pencarian (180ms) agar mengetik cepat di ponsel tidak memicu filter berulang
+  useEffect(() => {
+    if (searchQuery === '') {
+      setDebouncedQuery('');
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(searchQuery);
+    }, SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Flush filter langsung tanpa menunggu debounce saat form di-submit (Enter / tombol Cari)
+  const handleSearchSubmit = useCallback(() => {
+    setDebouncedQuery(searchQuery);
+  }, [searchQuery]);
+
+  // Tutup keyboard virtual ponsel saat pengguna mengetuk kartu/hasil kamus
+  const dismissMobileKeyboard = useCallback(() => {
+    searchInputRef.current?.blur();
+  }, []);
+
+  // Compute letter counts for alphabet bar menggunakan huruf pra-indeksasi
   const letterCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const e of entries) {
-      const l = e.letter?.toUpperCase();
+      const l = e._letterUpper ?? e.letter?.toUpperCase();
       if (l) {
         counts[l] = (counts[l] || 0) + 1;
       }
@@ -254,50 +279,51 @@ export default function App() {
     return counts;
   }, [entries]);
 
-  // Reset page when filters change
+  // Reset jumlah item DOM ke 30 awal setiap kali filter atau kata kunci berubah
   useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery, selectedLetter, partFilter, selectedRootGroup, savedOnly]);
+    setVisibleCount(INITIAL_VISIBLE_COUNT);
+  }, [debouncedQuery, selectedLetter, partFilter, selectedRootGroup, savedOnly]);
 
-  // Filtered and Ranked Entries
+  // Penyaringan & Pemeringkatan Cepat (menggunakan properti pra-indeksasi tanpa normalisasi ulang)
   const filteredEntries = useMemo(() => {
     if (!entries || entries.length === 0) return [];
 
     let result = entries;
 
-    // 1. Saved only filter
+    // 1. Filter kata tersimpan
     if (savedOnly) {
       result = result.filter((e) => savedIds.has(e.id));
     }
 
-    // 2. Part filter
+    // 2. Filter bagian arsip (Bagian 1 / 2)
     if (partFilter !== 'all') {
       result = result.filter((e) => e.part === partFilter);
     }
 
-    // 3. Alphabet letter filter
+    // 3. Filter abjad
     if (selectedLetter !== 'ALL') {
-      result = result.filter((e) => e.letter?.toUpperCase() === selectedLetter);
+      result = result.filter((e) => (e._letterUpper ?? e.letter?.toUpperCase()) === selectedLetter);
     }
 
-    // 4. Root group filter
+    // 4. Filter rumpun akar kata
     if (selectedRootGroup) {
       result = result.filter((e) => e.rootGroup === selectedRootGroup);
     }
 
-    // 5. Smart Search & Ranking
-    const cleanQ = searchQuery.trim();
-    if (cleanQ) {
+    // 5. Pencarian cerdas prioritas Istilah Sanskerta > Definisi
+    const prepared = prepareQuery(debouncedQuery);
+    if (prepared) {
       const scored: Array<{ entry: DictionaryEntry; score: number }> = [];
 
-      for (const entry of result) {
-        const relevance = calculateRelevance(entry, cleanQ);
+      for (let i = 0; i < result.length; i++) {
+        const entry = result[i];
+        const relevance = calculateRelevance(entry, prepared);
         if (relevance.score > 0) {
           scored.push({ entry, score: relevance.score });
         }
       }
 
-      // Sort by score descending, then alphabetically by termsRaw
+      // Urutkan skor tertinggi dulu (istilah cocok selalu di atas definisi cocok)
       scored.sort((a, b) => {
         if (b.score !== a.score) {
           return b.score - a.score;
@@ -309,15 +335,15 @@ export default function App() {
     }
 
     return result;
-  }, [entries, savedOnly, savedIds, partFilter, selectedLetter, selectedRootGroup, searchQuery]);
+  }, [entries, savedOnly, savedIds, partFilter, selectedLetter, selectedRootGroup, debouncedQuery]);
 
-  // Pagination calculation
+  // Batasi jumlah entri yang dirender sekaligus di DOM (30 entri awal + Muat Lebih Banyak)
   const totalFilteredCount = filteredEntries.length;
-  const totalPages = Math.max(1, Math.ceil(totalFilteredCount / PAGE_SIZE));
-  const paginatedEntries = useMemo(() => {
-    const start = (currentPage - 1) * PAGE_SIZE;
-    return filteredEntries.slice(start, start + PAGE_SIZE);
-  }, [filteredEntries, currentPage]);
+  const visibleEntries = useMemo(() => {
+    return filteredEntries.slice(0, visibleCount);
+  }, [filteredEntries, visibleCount]);
+  const hasMoreEntries = visibleCount < totalFilteredCount;
+  const remainingCount = totalFilteredCount - visibleEntries.length;
 
   const hasActiveFilters =
     searchQuery.trim() !== '' ||
@@ -328,16 +354,18 @@ export default function App() {
 
   const handleResetFilters = () => {
     setSearchQuery('');
+    setDebouncedQuery('');
     setSelectedLetter('ALL');
     setPartFilter('all');
     setSelectedRootGroup('');
     setSavedOnly(false);
+    dismissMobileKeyboard();
   };
 
   const handleSelectRootGroup = (group: string) => {
     setSelectedRootGroup(group);
-    // Switch alphabet to ALL to see all entries in this root group
     setSelectedLetter('ALL');
+    dismissMobileKeyboard();
     showToast(`Memfilter rumpun akar kata: ${group}`, 'info');
   };
 
@@ -371,17 +399,22 @@ export default function App() {
       <HeroSearch
         query={searchQuery}
         onQueryChange={setSearchQuery}
+        onSearchSubmit={handleSearchSubmit}
+        inputRef={searchInputRef}
         onOpenRandomModal={handleOpenRandomWord}
         onOpenIastGuide={() => setIsIastGuideOpen(true)}
         totalEntries={totalEntries}
         filteredCount={totalFilteredCount}
-        isSearching={searchQuery.trim().length > 0}
+        isSearching={debouncedQuery.trim().length > 0}
       />
 
       {/* Sticky Alphabet Index Navigation Bar */}
       <AlphabetNav
         selectedLetter={selectedLetter}
-        onSelectLetter={setSelectedLetter}
+        onSelectLetter={(letter) => {
+          setSelectedLetter(letter);
+          dismissMobileKeyboard();
+        }}
         letterCounts={letterCounts}
         totalCount={totalEntries}
       />
@@ -414,7 +447,7 @@ export default function App() {
               Memuat data leksikal Sanskerta (4.237 kosakata)...
             </p>
           </div>
-        ) : paginatedEntries.length === 0 ? (
+        ) : visibleEntries.length === 0 ? (
           /* Empty Search or Filter State */
           <div className="py-16 px-4 text-center rounded-2xl bg-white dark:bg-[#0c241b] border border-emerald-100 dark:border-emerald-900/60 shadow-xs max-w-lg mx-auto space-y-4">
             <div className="w-14 h-14 mx-auto rounded-full bg-emerald-50 dark:bg-emerald-950/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
@@ -427,7 +460,7 @@ export default function App() {
               <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400">
                 {savedOnly
                   ? 'Anda belum menyimpan kosakata ke daftar favorit. Klik ikon bookmark pada kartu kosakata untuk menyimpannya.'
-                  : `Tidak ditemukan kosakata yang cocok dengan kriteria pencarian "${searchQuery}".`}
+                  : `Tidak ditemukan kosakata yang cocok dengan kriteria pencarian "${debouncedQuery || searchQuery}".`}
               </p>
             </div>
             <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
@@ -448,85 +481,63 @@ export default function App() {
             </div>
           </div>
         ) : (
-          /* Results Container */
+          /* Kontainer Hasil Pencarian (maksimal 30 item awal di DOM + Muat Lebih Banyak) */
           <div className="space-y-6 w-full min-w-0">
-            {/* View Grid vs List */}
+            {/* Tampilan Kartu vs Daftar Ringkas */}
             {viewMode === 'cards' ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4 w-full min-w-0">
-                {paginatedEntries.map((entry) => (
+                {visibleEntries.map((entry) => (
                   <DictionaryCard
                     key={entry.id}
                     entry={entry}
-                    searchQuery={searchQuery}
+                    searchQuery={debouncedQuery}
                     isBookmarked={savedIds.has(entry.id)}
                     onToggleBookmark={handleToggleBookmark}
                     onCopy={handleCopyWord}
                     isCopied={copiedId === entry.id}
                     onSelectRootGroup={handleSelectRootGroup}
+                    onDismissKeyboard={dismissMobileKeyboard}
                   />
                 ))}
               </div>
             ) : (
               <div className="space-y-2.5 w-full min-w-0">
-                {paginatedEntries.map((entry) => (
+                {visibleEntries.map((entry) => (
                   <DictionaryRow
                     key={entry.id}
                     entry={entry}
-                    searchQuery={searchQuery}
+                    searchQuery={debouncedQuery}
                     isBookmarked={savedIds.has(entry.id)}
                     onToggleBookmark={handleToggleBookmark}
                     onCopy={handleCopyWord}
                     isCopied={copiedId === entry.id}
                     onSelectRootGroup={handleSelectRootGroup}
+                    onDismissKeyboard={dismissMobileKeyboard}
                   />
                 ))}
               </div>
             )}
 
-            {/* Pagination Controls */}
-            {totalPages > 1 && (
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-emerald-100 dark:border-emerald-900/60 w-full min-w-0">
-                <span className="text-xs text-stone-500 dark:text-stone-400">
-                  Menampilkan entri <strong>{((currentPage - 1) * PAGE_SIZE) + 1}</strong> hingga{' '}
-                  <strong>{Math.min(currentPage * PAGE_SIZE, totalFilteredCount)}</strong> dari{' '}
-                  <strong className="font-mono tabular-nums">{totalFilteredCount.toLocaleString('id-ID')}</strong> kosakata
-                </span>
+            {/* Kontrol Muat Lebih Banyak (Progressive DOM Rendering) */}
+            <div className="flex flex-col items-center justify-center gap-3 pt-4 border-t border-emerald-100 dark:border-emerald-900/60 w-full min-w-0">
+              <span className="text-xs text-stone-500 dark:text-stone-400">
+                Menampilkan <strong className="font-mono tabular-nums">{visibleEntries.length.toLocaleString('id-ID')}</strong> dari{' '}
+                <strong className="font-mono tabular-nums">{totalFilteredCount.toLocaleString('id-ID')}</strong> kosakata
+              </span>
 
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={() => {
-                      setCurrentPage((p) => Math.max(1, p - 1));
-                      scrollToTop();
-                    }}
-                    disabled={currentPage === 1}
-                    className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg border border-stone-200 dark:border-emerald-900/60 bg-white dark:bg-[#0c241b] text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-emerald-950 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                    <span>Sebelumnya</span>
-                  </button>
-
-                  <div className="flex items-center gap-1 px-2 text-xs font-mono font-medium text-stone-600 dark:text-stone-300">
-                    <span className="px-2 py-1 rounded-md bg-emerald-100 dark:bg-emerald-900/60 text-emerald-900 dark:text-emerald-100 font-bold">
-                      {currentPage}
-                    </span>
-                    <span>/</span>
-                    <span>{totalPages}</span>
-                  </div>
-
-                  <button
-                    onClick={() => {
-                      setCurrentPage((p) => Math.min(totalPages, p + 1));
-                      scrollToTop();
-                    }}
-                    disabled={currentPage === totalPages}
-                    className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg border border-stone-200 dark:border-emerald-900/60 bg-white dark:bg-[#0c241b] text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-emerald-950 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                  >
-                    <span>Selanjutnya</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            )}
+              {hasMoreEntries && (
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount((prev) => prev + LOAD_MORE_STEP)}
+                  className="inline-flex items-center justify-center gap-2 px-6 py-2.5 text-xs sm:text-sm font-semibold rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-[#0c241b] text-emerald-900 dark:text-emerald-100 hover:bg-emerald-50 dark:hover:bg-emerald-950/80 shadow-xs active:scale-95 transition-all cursor-pointer"
+                >
+                  <ChevronDown className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  <span>
+                    Muat Lebih Banyak ({Math.min(LOAD_MORE_STEP, remainingCount).toLocaleString('id-ID')} lagi)
+                  </span>
+                </button>
+              )}
+            </div>
           </div>
         )}
       </main>
@@ -552,7 +563,10 @@ export default function App() {
         onCopy={handleCopyWord}
         onToggleBookmark={handleToggleBookmark}
         isBookmarked={randomEntry ? savedIds.has(randomEntry.id) : false}
-        onSelectWord={(term) => setSearchQuery(term)}
+        onSelectWord={(term) => {
+          setSearchQuery(term);
+          setDebouncedQuery(term);
+        }}
         copiedId={copiedId}
       />
 

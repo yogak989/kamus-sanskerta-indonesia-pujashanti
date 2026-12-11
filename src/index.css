@@ -46,3 +46,10 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(16, 185, 129, 0.4);
 }
+
+/* Sembunyikan tombol clear bawaan input[type="search"] agar tidak bertumpuk dengan tombol hapus kustom */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
