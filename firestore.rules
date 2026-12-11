@@ -1,0 +1,161 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================
+    // Global Hardened Helpers
+    // =========================================================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'yogak989@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // =========================================================
+    // Suggestion Validation Blueprint (Anti-Update-Gap)
+    // =========================================================
+    function isValidSuggestion(data) {
+      return data.keys().hasAll([
+        'type',
+        'term',
+        'definition',
+        'rootGroup',
+        'notes',
+        'targetEntryId',
+        'authorId',
+        'authorDisplayName',
+        'status',
+        'adminNote',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'type',
+        'term',
+        'definition',
+        'rootGroup',
+        'notes',
+        'targetEntryId',
+        'authorId',
+        'authorDisplayName',
+        'status',
+        'adminNote',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.type in ['new_term', 'correction']
+      && data.term is string && data.term.size() >= 1 && data.term.size() <= 120
+      && data.definition is string && data.definition.size() >= 3 && data.definition.size() <= 1000
+      && data.rootGroup is string && data.rootGroup.size() <= 80
+      && data.notes is string && data.notes.size() <= 600
+      && data.targetEntryId is string && data.targetEntryId.size() <= 64
+      && data.authorId is string && isValidId(data.authorId)
+      && data.authorDisplayName is string && data.authorDisplayName.size() >= 1 && data.authorDisplayName.size() <= 100
+      && data.status in ['pending', 'reviewed', 'accepted', 'rejected']
+      && data.adminNote is string && data.adminNote.size() <= 500
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isOwner(data) {
+      return isVerifiedUser() && data.authorId == request.auth.uid;
+    }
+
+    function isAuthorEditAction() {
+      return isOwner(existing())
+        && existing().status == 'pending'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['type', 'term', 'definition', 'rootGroup', 'notes', 'targetEntryId', 'updatedAt'])
+        && incoming().authorId == existing().authorId
+        && incoming().authorDisplayName == existing().authorDisplayName
+        && incoming().status == existing().status
+        && incoming().adminNote == existing().adminNote
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+    }
+
+    function isAdminReviewAction() {
+      return isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt'])
+        && incoming().authorId == existing().authorId
+        && incoming().authorDisplayName == existing().authorDisplayName
+        && incoming().type == existing().type
+        && incoming().term == existing().term
+        && incoming().definition == existing().definition
+        && incoming().rootGroup == existing().rootGroup
+        && incoming().notes == existing().notes
+        && incoming().targetEntryId == existing().targetEntryId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+    }
+
+    // =========================================================
+    // Collection: /suggestions/{suggestionId}
+    // =========================================================
+    match /suggestions/{suggestionId} {
+      allow get: if isVerifiedUser() && isValidId(suggestionId) && (existing().authorId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().authorId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(suggestionId)
+        && isValidSuggestion(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().adminNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(suggestionId)
+        && isValidSuggestion(incoming())
+        && (isAuthorEditAction() || isAdminReviewAction());
+
+      allow delete: if isVerifiedUser()
+        && isValidId(suggestionId)
+        && (
+          (existing().authorId == request.auth.uid && existing().status == 'pending') ||
+          isAdmin()
+        );
+    }
+
+    // =========================================================
+    // Collection: /admins/{adminId} (Read-only own marker)
+    // =========================================================
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    // =========================================================
+    // Healthcheck doc used by startup testConnection()
+    // =========================================================
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+  }
+}

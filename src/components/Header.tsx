@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Sun, Moon, Bookmark, RotateCcw, BookOpen, ExternalLink, Menu, X } from 'lucide-react';
+import { Sun, Moon, Bookmark, RotateCcw, BookOpen, ExternalLink, Menu, X, MessageSquarePlus } from 'lucide-react';
 
 interface HeaderProps {
   isDarkMode: boolean;
@@ -8,6 +8,7 @@ interface HeaderProps {
   showSavedOnly: boolean;
   onToggleSavedOnly: () => void;
   onOpenIastGuide: () => void;
+  onOpenFeedback: () => void;
   onRefreshData: () => void;
   isRefreshing: boolean;
   totalEntries: number;
@@ -20,6 +21,7 @@ export const Header: React.FC<HeaderProps> = ({
   showSavedOnly,
   onToggleSavedOnly,
   onOpenIastGuide,
+  onOpenFeedback,
   onRefreshData,
   isRefreshing,
   totalEntries,
@@ -83,6 +85,14 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <BookOpen className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             <span>Panduan IAST</span>
+          </button>
+
+          <button
+            onClick={onOpenFeedback}
+            className="hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+          >
+            <MessageSquarePlus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>Usul Kosakata</span>
           </button>
 
           <button
@@ -167,6 +177,16 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <BookOpen className="w-4 h-4 text-emerald-600" />
             <span>Panduan Transliterasi IAST</span>
+          </button>
+          <button
+            onClick={() => {
+              setMobileMenuOpen(false);
+              onOpenFeedback();
+            }}
+            className="w-full flex items-center gap-2 py-2 text-sm text-stone-700 dark:text-stone-200 hover:text-emerald-700 text-left"
+          >
+            <MessageSquarePlus className="w-4 h-4 text-emerald-600" />
+            <span>Usulkan / Perbaiki Kosakata</span>
           </button>
           <button
             onClick={() => {

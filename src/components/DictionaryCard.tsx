@@ -1,5 +1,5 @@
 import React from 'react';
-import { Copy, Check, Bookmark, Volume2, Share2 } from 'lucide-react';
+import { Copy, Check, Bookmark, Volume2, Share2, MessageSquarePlus } from 'lucide-react';
 import { DictionaryEntry } from '../types/dictionary';
 import { HighlightedText } from '../utils/highlight';
 
@@ -11,6 +11,7 @@ interface DictionaryCardProps {
   onCopy: (entry: DictionaryEntry) => void;
   isCopied: boolean;
   onSelectRootGroup?: (group: string) => void;
+  onSuggestCorrection?: (entry: DictionaryEntry) => void;
   /** Menutup keyboard virtual ponsel saat pengguna mengetuk kartu hasil kosakata */
   onDismissKeyboard?: () => void;
 }
@@ -23,6 +24,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
   onCopy,
   isCopied,
   onSelectRootGroup,
+  onSuggestCorrection,
   onDismissKeyboard,
 }) => {
   const termLabel = entry.termsRaw || entry.terms.join(' / ');
@@ -145,6 +147,22 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
           >
             <Share2 className="w-4 h-4" />
           </button>
+
+          {onSuggestCorrection && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDismissKeyboard?.();
+                onSuggestCorrection(entry);
+              }}
+              className="w-10 h-10 flex items-center justify-center text-stone-400 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-amber-50 dark:hover:bg-emerald-950/60 rounded-lg transition-colors cursor-pointer"
+              title="Usulkan perbaikan entri ini"
+              aria-label={`Usulkan perbaikan untuk ${termLabel}`}
+            >
+              <MessageSquarePlus className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
 

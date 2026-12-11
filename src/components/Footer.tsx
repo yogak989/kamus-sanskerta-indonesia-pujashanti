@@ -1,10 +1,11 @@
 import React from 'react';
-import { RotateCcw, ExternalLink, Heart, ShieldCheck, Database } from 'lucide-react';
+import { RotateCcw, ExternalLink, Heart, ShieldCheck, Database, MessageSquarePlus } from 'lucide-react';
 
 interface FooterProps {
   totalEntries: number;
   lastUpdated?: string;
   onRefreshData: () => void;
+  onOpenFeedback: () => void;
   isRefreshing: boolean;
   dataSource: 'network' | 'cache' | 'emergency_seed';
 }
@@ -13,6 +14,7 @@ export const Footer: React.FC<FooterProps> = ({
   totalEntries,
   lastUpdated,
   onRefreshData,
+  onOpenFeedback,
   isRefreshing,
   dataSource,
 }) => {
@@ -131,6 +133,14 @@ export const Footer: React.FC<FooterProps> = ({
               <span>Arsip Sacred-Texts</span>
               <ExternalLink className="w-3 h-3" />
             </a>
+            <button
+              type="button"
+              onClick={onOpenFeedback}
+              className="hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors flex items-center gap-1 cursor-pointer font-medium"
+            >
+              <MessageSquarePlus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Usulkan Kosakata / Koreksi</span>
+            </button>
           </div>
 
           <div className="flex items-center gap-1 text-stone-400 dark:text-stone-500">

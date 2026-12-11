@@ -4,8 +4,12 @@ import {
   RotateCcw,
   ChevronDown,
   ArrowUp,
-  Inbox
+  Inbox,
+  MessageSquarePlus
 } from 'lucide-react';
+import { onAuthStateChanged, User } from 'firebase/auth';
+import { auth } from './firebase';
+import { checkIsAdminUser } from './services/feedbackService';
 import { DictionaryEntry, PartFilter, ViewMode } from './types/dictionary';
 import { loadDictionary, fetchAndCacheDictionary, getSavedBookmarkIds, saveBookmarkIds } from './services/dictionaryService';
 import { calculateRelevance, prepareQuery } from './utils/sanskritNormalizer';
@@ -17,6 +21,7 @@ import { DictionaryCard } from './components/DictionaryCard';
 import { DictionaryRow } from './components/DictionaryRow';
 import { RandomWordModal } from './components/RandomWordModal';
 import { IastGuideModal } from './components/IastGuideModal';
+import { FeedbackModal, FeedbackPrefill } from './components/FeedbackModal';
 import { Footer } from './components/Footer';
 import { Toast, ToastMessage } from './components/Toast';
 
@@ -66,6 +71,13 @@ export default function App() {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [showScrollTop, setShowScrollTop] = useState<boolean>(false);
 
+  // Firebase Auth & Vocabulary Feedback States
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState<boolean>(false);
+  const [isAdminUser, setIsAdminUser] = useState<boolean>(false);
+  const [isFeedbackOpen, setIsFeedbackOpen] = useState<boolean>(false);
+  const [feedbackPrefill, setFeedbackPrefill] = useState<FeedbackPrefill | null>(null);
+
   // Synchronize Dark Mode Class on Root
   useEffect(() => {
     if (isDarkMode) {
@@ -84,6 +96,26 @@ export default function App() {
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  // Subscribe to Firebase Auth & check admin privileges
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!active) return;
+      setCurrentUser(user);
+      setAuthReady(true);
+      if (user) {
+        const adminFlag = await checkIsAdminUser(user);
+        if (active) setIsAdminUser(adminFlag);
+      } else {
+        setIsAdminUser(false);
+      }
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   // Dynamic SEO Title & Meta Description updates
@@ -267,6 +299,35 @@ export default function App() {
     searchInputRef.current?.blur();
   }, []);
 
+  // Buka modal saran kosakata baru
+  const handleOpenNewFeedback = useCallback(
+    (prefillTerm?: string) => {
+      dismissMobileKeyboard();
+      setFeedbackPrefill({
+        type: 'new_term',
+        term: prefillTerm?.trim() || '',
+      });
+      setIsFeedbackOpen(true);
+    },
+    [dismissMobileKeyboard]
+  );
+
+  // Buka modal koreksi untuk entri kamus yang ada
+  const handleSuggestCorrection = useCallback(
+    (entry: DictionaryEntry) => {
+      dismissMobileKeyboard();
+      setFeedbackPrefill({
+        type: 'correction',
+        targetEntryId: entry.id,
+        term: entry.termsRaw || entry.terms.join(' / '),
+        definition: entry.definition,
+        rootGroup: entry.rootGroup || '',
+      });
+      setIsFeedbackOpen(true);
+    },
+    [dismissMobileKeyboard]
+  );
+
   // Compute letter counts for alphabet bar menggunakan huruf pra-indeksasi
   const letterCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -390,6 +451,7 @@ export default function App() {
         showSavedOnly={savedOnly}
         onToggleSavedOnly={() => setSavedOnly(!savedOnly)}
         onOpenIastGuide={() => setIsIastGuideOpen(true)}
+        onOpenFeedback={() => handleOpenNewFeedback()}
         onRefreshData={handleRefreshData}
         isRefreshing={isRefreshing}
         totalEntries={totalEntries}
@@ -464,6 +526,16 @@ export default function App() {
               </p>
             </div>
             <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
+              {!savedOnly && (debouncedQuery || searchQuery).trim() && (
+                <button
+                  type="button"
+                  onClick={() => handleOpenNewFeedback((debouncedQuery || searchQuery).trim())}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-amber-950 bg-amber-400 hover:bg-amber-300 rounded-lg shadow-xs transition-colors cursor-pointer"
+                >
+                  <MessageSquarePlus className="w-3.5 h-3.5" />
+                  <span>Usulkan Kosakata Ini</span>
+                </button>
+              )}
               <button
                 onClick={handleResetFilters}
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 rounded-lg shadow-xs transition-colors cursor-pointer"
@@ -497,6 +569,7 @@ export default function App() {
                     isCopied={copiedId === entry.id}
                     onSelectRootGroup={handleSelectRootGroup}
                     onDismissKeyboard={dismissMobileKeyboard}
+                    onSuggestCorrection={handleSuggestCorrection}
                   />
                 ))}
               </div>
@@ -513,6 +586,7 @@ export default function App() {
                     isCopied={copiedId === entry.id}
                     onSelectRootGroup={handleSelectRootGroup}
                     onDismissKeyboard={dismissMobileKeyboard}
+                    onSuggestCorrection={handleSuggestCorrection}
                   />
                 ))}
               </div>
@@ -577,6 +651,17 @@ export default function App() {
         onInsertChar={handleInsertCharToSearch}
       />
 
+      {/* Vocabulary Feedback & Suggestion Modal */}
+      <FeedbackModal
+        isOpen={isFeedbackOpen}
+        onClose={() => setIsFeedbackOpen(false)}
+        user={currentUser}
+        authReady={authReady}
+        isAdmin={isAdminUser}
+        prefill={feedbackPrefill}
+        onShowToast={showToast}
+      />
+
       {/* Footer Branding PujaShanti */}
       <Footer
         totalEntries={totalEntries}
@@ -584,6 +669,7 @@ export default function App() {
         onRefreshData={handleRefreshData}
         isRefreshing={isRefreshing}
         dataSource={dataSource}
+        onOpenFeedback={() => handleOpenNewFeedback()}
       />
     </div>
   );

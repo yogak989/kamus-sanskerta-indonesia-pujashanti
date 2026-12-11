@@ -1,0 +1,126 @@
+{
+  "entities": {
+    "Suggestion": {
+      "title": "Suggestion",
+      "description": "User-submitted feedback for adding a new Sanskrit term or correcting an existing dictionary entry.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["new_term", "correction"],
+          "description": "Feedback category: new Sanskrit term proposal or correction to an existing entry."
+        },
+        "term": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Sanskrit term in IAST or Latin script."
+        },
+        "definition": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 1000,
+          "description": "Proposed Indonesian definition or correction details."
+        },
+        "rootGroup": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Optional Sanskrit root group (Dhatu)."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 600,
+          "description": "Optional context, scriptural reference, or explanation."
+        },
+        "targetEntryId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64,
+          "description": "Target dictionary entry ID when type is correction, or empty string."
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase UID of the contributor."
+        },
+        "authorDisplayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Public display name of the contributor (non-PII)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "reviewed", "accepted", "rejected"],
+          "description": "Editorial review status of the suggestion."
+        },
+        "adminNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Optional editorial review note from an administrator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the suggestion was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the suggestion was last updated."
+        }
+      },
+      "required": [
+        "type",
+        "term",
+        "definition",
+        "rootGroup",
+        "notes",
+        "targetEntryId",
+        "authorId",
+        "authorDisplayName",
+        "status",
+        "adminNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Administrator registry marker document keyed by Firebase UID.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Administrator role identifier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/suggestions/{suggestionId}": {
+      "schema": {
+        "$ref": "#/entities/Suggestion"
+      },
+      "description": "Collection of community vocabulary suggestions and corrections."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/Admin"
+      },
+      "description": "Read-only registry of administrator UIDs."
+    }
+  }
+}
