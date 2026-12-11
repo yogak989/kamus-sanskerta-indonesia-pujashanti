@@ -24,6 +24,7 @@ import { IastGuideModal } from './components/IastGuideModal';
 import { FeedbackModal, FeedbackPrefill } from './components/FeedbackModal';
 import { Footer } from './components/Footer';
 import { Toast, ToastMessage } from './components/Toast';
+import { OfflineIndicator } from './components/OfflineIndicator';
 
 // Batas awal render DOM agar scroll dan performa di ponsel tetap ringan (maksimal 30 entri)
 const INITIAL_VISIBLE_COUNT = 30;
@@ -671,6 +672,9 @@ export default function App() {
         dataSource={dataSource}
         onOpenFeedback={() => handleOpenNewFeedback()}
       />
+
+      {/* Indikator Mode Luring */}
+      <OfflineIndicator />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import React from 'react';
 import { RotateCcw, ExternalLink, Heart, ShieldCheck, Database, MessageSquarePlus } from 'lucide-react';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface FooterProps {
   totalEntries: number;
@@ -141,6 +142,7 @@ export const Footer: React.FC<FooterProps> = ({
               <MessageSquarePlus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>Usulkan Kosakata / Koreksi</span>
             </button>
+            <PWAInstallButton variant="footer" />
           </div>
 
           <div className="flex items-center gap-1 text-stone-400 dark:text-stone-500">

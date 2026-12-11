@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Sun, Moon, Bookmark, RotateCcw, BookOpen, ExternalLink, Menu, X, MessageSquarePlus } from 'lucide-react';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderProps {
   isDarkMode: boolean;
@@ -113,8 +114,9 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         </nav>
 
-        {/* Zone 3: Actions (Refresh + Dark Mode Toggle) */}
+        {/* Zone 3: Actions (Install PWA + Refresh + Dark Mode Toggle) */}
         <div className="flex items-center gap-2 shrink-0">
+          <PWAInstallButton variant="header" />
           {/* Refresh Cache Button */}
           <button
             onClick={onRefreshData}
@@ -201,6 +203,10 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
             {showSavedOnly && <span className="text-xs font-semibold text-emerald-600">Aktif</span>}
           </button>
+          <PWAInstallButton
+            variant="mobile-menu"
+            onAfterAction={() => setMobileMenuOpen(false)}
+          />
         </div>
       )}
     </header>
