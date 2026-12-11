@@ -99,6 +99,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [isPopupHelpVisible, setIsPopupHelpVisible] = useState(false);
 
   const [mySuggestions, setMySuggestions] = useState<VocabularySuggestion[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
@@ -115,6 +116,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
     if (isOpen) {
       setActiveTab('form');
       setFormError(null);
+      setIsPopupHelpVisible(false);
       if (prefill) {
         setType(prefill.type);
         setTerm(prefill.term || '');
@@ -207,12 +209,44 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
   const handleGoogleSignIn = async () => {
     setIsSigningIn(true);
     setFormError(null);
+    setIsPopupHelpVisible(false);
     try {
       await signInWithPopup(auth, googleProvider);
       onShowToast('Berhasil masuk dengan akun Google!', 'success');
-    } catch (err) {
+    } catch (err: unknown) {
       console.error('Google Sign-In failed:', err);
-      setFormError('Login Google dibatalkan atau gagal. Silakan coba lagi.');
+      const authErr = err as { code?: string; message?: string };
+      const code = authErr?.code || '';
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+
+      if (code === 'auth/unauthorized-domain') {
+        setFormError(
+          `Domain "${host}" belum terdaftar di Authorized Domains Firebase Authentication (${code}). Tambahkan domain ini di Firebase Console > Authentication > Settings > Authorized domains.`
+        );
+      } else if (code === 'auth/popup-blocked') {
+        setIsPopupHelpVisible(true);
+        setFormError(
+          `Jendela popup login Google diblokir oleh browser (${code}). Izinkan popup untuk situs ini atau buka aplikasi di tab browser penuh.`
+        );
+      } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setIsPopupHelpVisible(true);
+        setFormError(
+          `Popup login Google ditutup sebelum selesai atau dibatasi oleh frame/browser (${code}). Coba lagi atau buka aplikasi di tab baru.`
+        );
+      } else if (code === 'auth/operation-not-allowed') {
+        setFormError(
+          `Metode login Google belum diaktifkan di Firebase Console > Authentication > Sign-in method (${code}).`
+        );
+      } else if (code === 'auth/network-request-failed') {
+        setFormError(
+          `Koneksi jaringan terganggu saat menghubungi layanan autentikasi Google (${code}). Periksa koneksi internet Anda lalu coba lagi.`
+        );
+      } else {
+        setFormError(
+          `Login Google gagal${code ? ` (${code})` : ''}. ${authErr?.message || 'Silakan coba lagi atau buka aplikasi di tab browser penuh.'}`
+        );
+        setIsPopupHelpVisible(true);
+      }
     } finally {
       setIsSigningIn(false);
     }
@@ -423,7 +457,21 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
                 </p>
               </div>
               {formError && (
-                <p className="text-xs text-rose-600 dark:text-rose-400 font-medium">{formError}</p>
+                <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/70 text-left space-y-2 max-w-md mx-auto">
+                  <p className="text-xs text-rose-700 dark:text-rose-300 font-medium leading-relaxed break-words">
+                    {formError}
+                  </p>
+                  {isPopupHelpVisible && typeof window !== 'undefined' && (
+                    <a
+                      href={window.location.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 underline hover:text-emerald-800"
+                    >
+                      Buka aplikasi di tab browser baru
+                    </a>
+                  )}
+                </div>
               )}
               <button
                 type="button"
