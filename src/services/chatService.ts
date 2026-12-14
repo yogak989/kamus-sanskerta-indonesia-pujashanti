@@ -49,9 +49,12 @@ export class ChatAuthError extends Error {
   }
 }
 
+// URL publik Cloudflare Worker untuk layanan chatbot & terjemahan Sanskerta
+const WORKER_CHAT_URL = 'https://kamus-semara-worker.mediasemara.workers.dev/api/chat';
+
 /**
- * Mengirim pesan/kalimat Sanskerta ke POST /api/chat dengan menyertakan
- * ID Token Firebase/Google pada header Authorization: Bearer <token>.
+ * Mengirim pesan/kalimat Sanskerta ke Worker kamus-semara-worker (/api/chat)
+ * dengan menyertakan token Bearer akun Google/Firebase pada header Authorization.
  */
 export async function sendChatMessage(
   user: User,
@@ -60,19 +63,23 @@ export async function sendChatMessage(
   let token = await user.getIdToken();
 
   const executeRequest = async (bearerToken: string) => {
-    return fetch('/api/chat', {
+    return fetch(WORKER_CHAT_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${bearerToken}`,
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        message: payload.message,
+        mode: payload.mode,
+        selectedEntry: payload.selectedEntry || null,
+      }),
     });
   };
 
   let res = await executeRequest(token);
 
-  // Jika server mengembalikan 401 (mis. token kedaluwarsa), coba segarkan token sekali
+  // Jika Worker mengembalikan 401 (mis. token kedaluwarsa), coba segarkan token sekali
   if (res.status === 401) {
     try {
       token = await user.getIdToken(true);
@@ -87,13 +94,16 @@ export async function sendChatMessage(
 
   const data = (await res.json().catch(() => ({}))) as {
     reply?: string;
+    answer?: string;
+    text?: string;
+    message?: string;
     mode?: ChatMode;
     error?: string;
   };
 
-  if (res.status === 401) {
+  if (res.status === 401 || res.status === 403) {
     throw new ChatAuthError(
-      data.error || 'Sesi login Google tidak valid atau kedaluwarsa. Silakan login ulang.',
+      data.error || 'Sesi login Google tidak valid atau belum diizinkan oleh server. Silakan login ulang.',
       401
     );
   }
@@ -104,8 +114,10 @@ export async function sendChatMessage(
     );
   }
 
+  const replyText = data.reply ?? data.answer ?? data.text ?? data.message ?? '';
+
   return {
-    reply: data.reply || '',
+    reply: replyText,
     mode: data.mode || payload.mode,
   };
 }
