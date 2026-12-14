@@ -1,5 +1,5 @@
 import React from 'react';
-import { Copy, Check, Bookmark, Volume2, Share2, MessageSquarePlus } from 'lucide-react';
+import { Copy, Check, Bookmark, Volume2, Share2, MessageSquarePlus, Sparkles } from 'lucide-react';
 import { DictionaryEntry } from '../types/dictionary';
 import { HighlightedText } from '../utils/highlight';
 
@@ -12,6 +12,7 @@ interface DictionaryCardProps {
   isCopied: boolean;
   onSelectRootGroup?: (group: string) => void;
   onSuggestCorrection?: (entry: DictionaryEntry) => void;
+  onAskAI?: (entry: DictionaryEntry) => void;
   /** Menutup keyboard virtual ponsel saat pengguna mengetuk kartu hasil kosakata */
   onDismissKeyboard?: () => void;
 }
@@ -25,6 +26,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
   isCopied,
   onSelectRootGroup,
   onSuggestCorrection,
+  onAskAI,
   onDismissKeyboard,
 }) => {
   const termLabel = entry.termsRaw || entry.terms.join(' / ');
@@ -161,6 +163,22 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
               aria-label={`Usulkan perbaikan untuk ${termLabel}`}
             >
               <MessageSquarePlus className="w-4 h-4" />
+            </button>
+          )}
+
+          {onAskAI && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDismissKeyboard?.();
+                onAskAI(entry);
+              }}
+              className="w-10 h-10 flex items-center justify-center text-stone-400 hover:text-emerald-700 dark:hover:text-amber-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 rounded-lg transition-colors cursor-pointer"
+              title="Tanya Asisten AI tentang kosakata ini"
+              aria-label={`Tanya AI tentang ${termLabel}`}
+            >
+              <Sparkles className="w-4 h-4" />
             </button>
           )}
         </div>

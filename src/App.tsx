@@ -22,6 +22,8 @@ import { DictionaryRow } from './components/DictionaryRow';
 import { RandomWordModal } from './components/RandomWordModal';
 import { IastGuideModal } from './components/IastGuideModal';
 import { FeedbackModal, FeedbackPrefill } from './components/FeedbackModal';
+import { SanskritChatbot } from './components/SanskritChatbot';
+import { ChatSelectedEntry } from './services/chatService';
 import { Footer } from './components/Footer';
 import { Toast, ToastMessage } from './components/Toast';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -78,6 +80,10 @@ export default function App() {
   const [isAdminUser, setIsAdminUser] = useState<boolean>(false);
   const [isFeedbackOpen, setIsFeedbackOpen] = useState<boolean>(false);
   const [feedbackPrefill, setFeedbackPrefill] = useState<FeedbackPrefill | null>(null);
+
+  // Chatbot Kamus & Terjemahan States
+  const [isChatOpen, setIsChatOpen] = useState<boolean>(false);
+  const [chatSelectedEntry, setChatSelectedEntry] = useState<ChatSelectedEntry | null>(null);
 
   // Synchronize Dark Mode Class on Root
   useEffect(() => {
@@ -329,6 +335,26 @@ export default function App() {
     [dismissMobileKeyboard]
   );
 
+  // Buka panel chatbot dengan konteks entri kamus tertentu
+  const handleOpenChatWithEntry = useCallback(
+    (entry: DictionaryEntry) => {
+      dismissMobileKeyboard();
+      setChatSelectedEntry({
+        termsRaw: entry.termsRaw || entry.terms.join(' / '),
+        definition: entry.definition,
+        part: entry.part,
+      });
+      setIsChatOpen(true);
+    },
+    [dismissMobileKeyboard]
+  );
+
+  // Buka panel chatbot umum
+  const handleOpenGeneralChat = useCallback(() => {
+    dismissMobileKeyboard();
+    setIsChatOpen(true);
+  }, [dismissMobileKeyboard]);
+
   // Compute letter counts for alphabet bar menggunakan huruf pra-indeksasi
   const letterCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -453,6 +479,7 @@ export default function App() {
         onToggleSavedOnly={() => setSavedOnly(!savedOnly)}
         onOpenIastGuide={() => setIsIastGuideOpen(true)}
         onOpenFeedback={() => handleOpenNewFeedback()}
+        onOpenChat={handleOpenGeneralChat}
         onRefreshData={handleRefreshData}
         isRefreshing={isRefreshing}
         totalEntries={totalEntries}
@@ -571,6 +598,7 @@ export default function App() {
                     onSelectRootGroup={handleSelectRootGroup}
                     onDismissKeyboard={dismissMobileKeyboard}
                     onSuggestCorrection={handleSuggestCorrection}
+                    onAskAI={handleOpenChatWithEntry}
                   />
                 ))}
               </div>
@@ -588,6 +616,7 @@ export default function App() {
                     onSelectRootGroup={handleSelectRootGroup}
                     onDismissKeyboard={dismissMobileKeyboard}
                     onSuggestCorrection={handleSuggestCorrection}
+                    onAskAI={handleOpenChatWithEntry}
                   />
                 ))}
               </div>
@@ -675,6 +704,18 @@ export default function App() {
 
       {/* Indikator Mode Luring */}
       <OfflineIndicator />
+
+      {/* Chatbot Asisten Kamus & Terjemahan Sanskerta (Wajib Login Google) */}
+      <SanskritChatbot
+        isOpen={isChatOpen}
+        onOpen={handleOpenGeneralChat}
+        onClose={() => setIsChatOpen(false)}
+        user={currentUser}
+        authReady={authReady}
+        selectedEntry={chatSelectedEntry}
+        onClearSelectedEntry={() => setChatSelectedEntry(null)}
+        onShowToast={showToast}
+      />
     </div>
   );
 }

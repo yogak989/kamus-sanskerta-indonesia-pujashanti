@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Sun, Moon, Bookmark, RotateCcw, BookOpen, ExternalLink, Menu, X, MessageSquarePlus } from 'lucide-react';
+import { Sun, Moon, Bookmark, RotateCcw, BookOpen, ExternalLink, Menu, X, MessageSquarePlus, Bot } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderProps {
@@ -10,6 +10,7 @@ interface HeaderProps {
   onToggleSavedOnly: () => void;
   onOpenIastGuide: () => void;
   onOpenFeedback: () => void;
+  onOpenChat?: () => void;
   onRefreshData: () => void;
   isRefreshing: boolean;
   totalEntries: number;
@@ -23,6 +24,7 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleSavedOnly,
   onOpenIastGuide,
   onOpenFeedback,
+  onOpenChat,
   onRefreshData,
   isRefreshing,
   totalEntries,
@@ -95,6 +97,16 @@ export const Header: React.FC<HeaderProps> = ({
             <MessageSquarePlus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             <span>Usul Kosakata</span>
           </button>
+
+          {onOpenChat && (
+            <button
+              onClick={onOpenChat}
+              className="hover:text-emerald-700 dark:hover:text-amber-300 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <Bot className="w-3.5 h-3.5 text-amber-500" />
+              <span>Tanya AI</span>
+            </button>
+          )}
 
           <button
             onClick={onToggleSavedOnly}
@@ -190,6 +202,18 @@ export const Header: React.FC<HeaderProps> = ({
             <MessageSquarePlus className="w-4 h-4 text-emerald-600" />
             <span>Usulkan / Perbaiki Kosakata</span>
           </button>
+          {onOpenChat && (
+            <button
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onOpenChat();
+              }}
+              className="w-full flex items-center gap-2 py-2 text-sm text-stone-700 dark:text-stone-200 hover:text-emerald-700 text-left"
+            >
+              <Bot className="w-4 h-4 text-amber-500" />
+              <span>Asisten AI &amp; Terjemahan Kalimat</span>
+            </button>
+          )}
           <button
             onClick={() => {
               setMobileMenuOpen(false);
